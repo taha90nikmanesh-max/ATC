@@ -143,9 +143,9 @@ func _seed_traffic() -> void:
 
 func _seed_ground_traffic() -> void:
     ground_units = [
-        {"id": "DAL308", "p": Vector2(0.30, 0.445), "moving": false, "destination": "08L"},
-        {"id": "FFT522", "p": Vector2(0.68, 0.445), "moving": false, "destination": "09R"},
-        {"id": "UPS814", "p": Vector2(0.44, 0.445), "moving": false, "destination": "10"}
+        {"id": "DAL308", "p": Vector2(0.30, 0.612), "moving": false, "destination": "08L"},
+        {"id": "FFT522", "p": Vector2(0.68, 0.612), "moving": false, "destination": "09R"},
+        {"id": "UPS814", "p": Vector2(0.44, 0.612), "moving": false, "destination": "10"}
     ]
 
 func _new_aircraft(callsign: String, p: Vector2, hdg: float, alt: int, spd: int, kind: String, runway: String) -> Dictionary:
@@ -359,8 +359,11 @@ func _update_status() -> void:
 func _refresh_panel() -> void:
     if not is_instance_valid(info_label):
         return
+    var g := _selected_ground()
     var a := _selected()
-    if a.is_empty():
+    if not g.is_empty():
+        info_label.text = "CALLSIGN: %s\nTYPE: GROUND\nDESTINATION: RWY %s\nSTATUS: %s" % [g.id, g.destination, "TAXIING" if g.moving else "HOLDING"]
+    elif a.is_empty():
         info_label.text = "No aircraft selected\nClick a target on the map."
     else:
         info_label.text = "CALLSIGN: %s\nTYPE: %s\nASSIGNED RWY: %s\nHEADING: %03d°\nALTITUDE: %d ft\nSPEED: %d kt\nCLEARANCE: %s" % [
