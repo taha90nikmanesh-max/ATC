@@ -1,4 +1,4 @@
-# ATC Simulator — Atlanta Scenario (0.2)
+# ATC Simulator — Atlanta Scenario (0.3)
 
 A Godot 4 prototype for a fictional air-traffic-control game set at **Hartsfield–Jackson Atlanta International Airport (ATL / KATL)**.
 
@@ -6,7 +6,7 @@ A Godot 4 prototype for a fictional air-traffic-control game set at **Hartsfield
 The game map includes a simplified, non-navigation schematic inspired by ATL's publicly documented layout:
 - Five parallel east-west runways: 08L/26R, 08R/26L, 09L/27R, 09R/27L and 10/28.
 - A central passenger terminal and concourses T, A, B, C, D, E and F.
-- Simplified taxiway connectors and ramp areas.
+- Simplified taxiway connectors and ramp areas with basic ground movement.
 
 Runway names and the five-runway arrangement are based on public airport information. The in-game geometry is schematic and is not an accurate-to-scale airport diagram.
 
@@ -14,6 +14,13 @@ Runway names and the five-runway arrangement are based on public airport informa
 1. Install Godot 4.3 or newer.
 2. Open `project.godot` in Godot.
 3. Press F6 or F5.
+
+## Version 0.3 — Ground Control
+- Three fictional ground aircraft on the schematic terminal/ramp taxiway area.
+- Select ground targets independently from airborne traffic.
+- Start taxi movement and issue hold-position commands.
+- Ground targets are shown separately from airborne radar targets.
+- Ground-control controls are simplified game mechanics; no real taxiway names or clearances are represented.
 
 ## Prototype features
 - ATL-inspired airport overview with five runways.
