@@ -10,6 +10,7 @@ const RED := Color("#ff6878")
 const WHITE := Color("#d8edf2")
 
 var aircraft: Array[Dictionary] = []
+var ground_units: Array[Dictionary] = []
 var selected_id := ""
 var elapsed := 0.0
 var score := 100
@@ -22,6 +23,7 @@ var message_label: Label
 func _ready() -> void:
     get_window().title = "ATC Simulator | Atlanta Tower"
     _seed_traffic()
+    _seed_ground_traffic()
     _build_ui()
     set_process(true)
 
@@ -82,6 +84,19 @@ func _build_ui() -> void:
     col.add_child(departure)
 
     _add_separator(col)
+    _add_label(col, "GROUND CONTROL", 12, GREEN)
+    var taxi := Button.new()
+    taxi.text = "START TAXI"
+    taxi.custom_minimum_size.y = 34
+    taxi.pressed.connect(_taxi_start)
+    col.add_child(taxi)
+    var hold := Button.new()
+    hold.text = "HOLD POSITION"
+    hold.custom_minimum_size.y = 34
+    hold.pressed.connect(_taxi_hold)
+    col.add_child(hold)
+
+    _add_separator(col)
     status_label = _add_label(col, "STATUS: NORMAL", 13, GREEN)
     traffic_label = _add_label(col, "", 13, WHITE)
     message_label = _add_label(col, "Select an aircraft to issue commands.", 12, AMBER)
@@ -126,11 +141,23 @@ func _seed_traffic() -> void:
         _new_aircraft("JBU612", Vector2(0.48, 0.08), 180, 3000, 160, "DEPARTURE", "08R")
     ]
 
+func _seed_ground_traffic() -> void:
+    ground_units = [
+        {"id": "DAL308", "p": Vector2(0.30, 0.445), "moving": false, "destination": "08L"},
+        {"id": "FFT522", "p": Vector2(0.68, 0.445), "moving": false, "destination": "09R"},
+        {"id": "UPS814", "p": Vector2(0.44, 0.445), "moving": false, "destination": "10"}
+    ]
+
 func _new_aircraft(callsign: String, p: Vector2, hdg: float, alt: int, spd: int, kind: String, runway: String) -> Dictionary:
     return {"id": callsign, "p": p, "heading": hdg, "alt": alt, "speed": spd, "kind": kind, "runway": runway, "clearance": "NONE", "trail": []}
 
 func _process(delta: float) -> void:
     elapsed += delta
+    for g in ground_units:
+        if g.moving:
+            g.p.x = minf(0.88, g.p.x + delta * 0.035)
+            if g.p.x >= 0.88:
+                g.moving = false
     for a in aircraft:
         var angle := deg_to_rad(float(a.heading))
         var direction := Vector2(sin(angle), -cos(angle))
@@ -221,6 +248,15 @@ func _draw_aircraft() -> void:
         draw_string(ThemeDB.fallback_font, point + Vector2(10, -8), str(a.id), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, WHITE)
         draw_string(ThemeDB.fallback_font, point + Vector2(10, 8), "%03d  %d ft" % [int(a.heading) % 360, int(a.alt)], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, color)
 
+func _draw_ground_units() -> void:
+    for g in ground_units:
+        var p := _to_screen(g.p)
+        var c := AMBER if g.moving else Color("#82c9e8")
+        if g.id == selected_id:
+            draw_arc(p, 15, 0, TAU, 32, WHITE, 2.0)
+        draw_rect(Rect2(p - Vector2(6, 4), Vector2(12, 8)), c)
+        draw_string(ThemeDB.fallback_font, p + Vector2(9, -5), str(g.id), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, WHITE)
+
 func _to_screen(p: Vector2) -> Vector2:
     return radar_rect.position + Vector2(p.x * radar_rect.size.x, p.y * radar_rect.size.y)
 
@@ -228,6 +264,11 @@ func _input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and radar_rect.has_point(event.position):
         var nearest := ""
         var best := 24.0
+        for g in ground_units:
+            var gd := _to_screen(g.p).distance_to(event.position)
+            if gd < best:
+                best = gd
+                nearest = str(g.id)
         for a in aircraft:
             var d := _to_screen(a.p).distance_to(event.position)
             if d < best:
@@ -238,6 +279,12 @@ func _input(event: InputEvent) -> void:
             message_label.text = "Selected " + nearest
             _refresh_panel()
 
+func _selected_ground() -> Dictionary:
+    for g in ground_units:
+        if g.id == selected_id:
+            return g
+    return {}
+
 func _selected() -> Dictionary:
     for a in aircraft:
         if a.id == selected_id:
@@ -246,6 +293,9 @@ func _selected() -> Dictionary:
 
 func _turn(degrees: int) -> void:
     var a := _selected()
+    if not _selected_ground().is_empty():
+        _set_message("Ground aircraft: use Ground Control commands.")
+        return
     if a.is_empty():
         _set_message("Select an aircraft first.")
         return
@@ -267,6 +317,22 @@ func _speed(change: int) -> void:
         return
     a.speed = clampi(int(a.speed) + change, 120, 420)
     _set_message("%s: speed %d kt" % [a.id, int(a.speed)])
+
+func _taxi_start() -> void:
+    var g := _selected_ground()
+    if g.is_empty():
+        _set_message("Select a ground aircraft first.")
+        return
+    g.moving = true
+    _set_message("%s: taxi movement started in the simulation." % g.id)
+
+func _taxi_hold() -> void:
+    var g := _selected_ground()
+    if g.is_empty():
+        _set_message("Select a ground aircraft first.")
+        return
+    g.moving = false
+    _set_message("%s: hold position." % g.id)
 
 func _clearance(kind: String) -> void:
     var a := _selected()
@@ -302,5 +368,5 @@ func _refresh_panel() -> void:
         ]
     if is_instance_valid(traffic_label):
         traffic_label.text = "TRAFFIC: %d aircraft\nSCORE: %d\nSESSION: %02d:%02d" % [
-            aircraft.size(), score, int(elapsed) / 60, int(elapsed) % 60
+            aircraft.size() + ground_units.size(), score, int(elapsed) / 60, int(elapsed) % 60
         ]
